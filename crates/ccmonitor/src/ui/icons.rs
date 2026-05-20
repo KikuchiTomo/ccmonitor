@@ -35,9 +35,9 @@ pub const NERD: Icons = Icons {
     branch_linked: "\u{F02A2}", // nf-md-git (logo)
     branch_loose: "\u{F062C}",  // nf-md-source-branch
     branch_none: "—",
-    tmux: "\u{F0A04}",          // nf-md-console_line
-    folder: "\u{F024B}",        // nf-md-folder
-    clock: "\u{F0150}",         // nf-md-clock_outline
+    tmux: "\u{F0A04}",   // nf-md-console_line
+    folder: "\u{F024B}", // nf-md-folder
+    clock: "\u{F0150}",  // nf-md-clock_outline
     spinner: &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
 };
 

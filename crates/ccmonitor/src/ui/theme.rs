@@ -73,7 +73,9 @@ impl Theme {
     }
 
     pub fn accent(&self) -> Style {
-        Style::default().fg(self.accent).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(self.accent)
+            .add_modifier(Modifier::BOLD)
     }
 
     pub fn meta(&self) -> Style {
@@ -81,11 +83,15 @@ impl Theme {
     }
 
     pub fn tmux_icon(&self) -> Style {
-        Style::default().fg(self.icon_tmux).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(self.icon_tmux)
+            .add_modifier(Modifier::BOLD)
     }
 
     pub fn folder_icon(&self) -> Style {
-        Style::default().fg(self.icon_folder).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(self.icon_folder)
+            .add_modifier(Modifier::BOLD)
     }
 
     pub fn clock_icon(&self) -> Style {

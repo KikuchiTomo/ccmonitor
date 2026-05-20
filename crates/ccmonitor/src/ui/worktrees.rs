@@ -35,31 +35,27 @@ pub fn render(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Config, the
         Span::styled(pad("SESSIONS", 8), header_style),
     ]);
 
-    let rows = state
-        .snapshot
-        .worktrees
-        .iter()
-        .map(|w| {
-            let branch = w
-                .branch
-                .clone()
-                .unwrap_or_else(|| "(detached)".to_string());
-            let count = w.linked_sessions.len();
-            let count_str = if count == 0 {
-                "─ ".into()
-            } else {
-                format!("{count} sess")
-            };
-            Line::from(vec![
-                Span::styled(icons.folder.to_string(), theme.folder_icon()),
-                Span::raw("  "),
-                Span::styled(truncate(&branch, branch_w), theme.branch_icon(true)),
-                Span::raw("  "),
-                Span::styled(truncate(&w.path.display().to_string(), path_w), theme.fg_default()),
-                Span::raw("  "),
-                Span::styled(count_str, theme.meta()),
-            ])
-        });
+    let rows = state.snapshot.worktrees.iter().map(|w| {
+        let branch = w.branch.clone().unwrap_or_else(|| "(detached)".to_string());
+        let count = w.linked_sessions.len();
+        let count_str = if count == 0 {
+            "─ ".into()
+        } else {
+            format!("{count} sess")
+        };
+        Line::from(vec![
+            Span::styled(icons.folder.to_string(), theme.folder_icon()),
+            Span::raw("  "),
+            Span::styled(truncate(&branch, branch_w), theme.branch_icon(true)),
+            Span::raw("  "),
+            Span::styled(
+                truncate(&w.path.display().to_string(), path_w),
+                theme.fg_default(),
+            ),
+            Span::raw("  "),
+            Span::styled(count_str, theme.meta()),
+        ])
+    });
 
     let lines: Vec<Line> = std::iter::once(header).chain(rows).collect();
     f.render_widget(Paragraph::new(lines), inner);

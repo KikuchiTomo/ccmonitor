@@ -79,7 +79,6 @@ impl AppState {
         }
     }
 
-
     pub fn replace_snapshot(&mut self, snap: Snapshot) {
         let prev_len = self.visible_sessions_len();
         self.snapshot = snap;
@@ -102,7 +101,7 @@ impl AppState {
             .collect();
         match self.sort {
             SortKey::LastActive => {
-                v.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+                v.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
             }
             SortKey::Cwd => v.sort_by(|a, b| a.cwd.cmp(&b.cwd)),
             SortKey::Status => v.sort_by_key(|s| status_rank(s.status)),

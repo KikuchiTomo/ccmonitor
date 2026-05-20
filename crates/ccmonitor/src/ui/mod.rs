@@ -50,12 +50,12 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
                 crate::enrich_branches(&mut snap).await;
                 state.replace_snapshot(snap);
             }
-            Event::AnimTick => {
-                if state.animate {
-                    state.frame = state.frame.wrapping_add(1);
-                }
+            Event::AnimTick if state.animate => {
+                state.frame = state.frame.wrapping_add(1);
             }
-            Event::Term(crossterm::event::Event::Key(k)) => handle_key(&mut state, k, &agg, &cfg).await,
+            Event::Term(crossterm::event::Event::Key(k)) => {
+                handle_key(&mut state, k, &agg, &cfg).await
+            }
             Event::Term(crossterm::event::Event::Mouse(m)) => handle_mouse(&mut state, m),
             Event::Term(crossterm::event::Event::Resize(_, _)) => {}
             _ => {}
@@ -66,7 +66,12 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
     }
 
     disable_raw_mode().ok();
-    execute!(term.backend_mut(), LeaveAlternateScreen, DisableMouseCapture).ok();
+    execute!(
+        term.backend_mut(),
+        LeaveAlternateScreen,
+        DisableMouseCapture
+    )
+    .ok();
     term.show_cursor().ok();
     Ok(())
 }
@@ -147,7 +152,11 @@ fn draw(f: &mut ratatui::Frame, state: &mut AppState, cfg: &Config, theme: &them
         WorktreeSectionMode::Never => false,
         WorktreeSectionMode::Auto => !state.snapshot.worktrees.is_empty(),
     };
-    let summary_h = if !state.snapshot.errors.is_empty() { 2 } else { 1 };
+    let summary_h = if !state.snapshot.errors.is_empty() {
+        2
+    } else {
+        1
+    };
     // We compute the inner width from the full frame width minus the borders
     // (1 each side). This drives narrow vs. wide layout decisions.
     let inner_w = f.area().width.saturating_sub(2);
@@ -217,7 +226,12 @@ fn render_help(f: &mut ratatui::Frame, theme: &theme::Theme) {
     let h = 12.min(area.height.saturating_sub(4));
     let x = area.x + (area.width.saturating_sub(w)) / 2;
     let y = area.y + (area.height.saturating_sub(h)) / 2;
-    let rect = Rect { x, y, width: w, height: h };
+    let rect = Rect {
+        x,
+        y,
+        width: w,
+        height: h,
+    };
     let text: Vec<&str> = vec![
         "q / Esc / Ctrl-C   quit",
         "r                  refresh",

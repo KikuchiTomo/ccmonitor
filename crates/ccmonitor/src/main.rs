@@ -16,7 +16,11 @@ mod json;
 mod ui;
 
 #[derive(Debug, Parser)]
-#[command(name = "ccmonitor", version, about = "Observe Claude Code sessions across tmux/worktrees")]
+#[command(
+    name = "ccmonitor",
+    version,
+    about = "Observe Claude Code sessions across tmux/worktrees"
+)]
 struct Cli {
     /// Use ASCII-only icons instead of Nerd Font glyphs.
     #[arg(long)]
@@ -57,7 +61,8 @@ async fn main() -> Result<()> {
     let cfg = config::Config::load_with_overrides(&cli)?;
 
     let claude = Arc::new(ClaudeWatcher::new());
-    let tmux: Arc<dyn ccmon_core::Watcher<Item = ccmon_core::TmuxPane>> = Arc::new(TmuxWatcher::new());
+    let tmux: Arc<dyn ccmon_core::Watcher<Item = ccmon_core::TmuxPane>> =
+        Arc::new(TmuxWatcher::new());
     let worktree_w = WorktreeWatcher::from_cwd().await;
     let worktree: Option<Arc<dyn ccmon_core::Watcher<Item = ccmon_core::Worktree>>> =
         worktree_w.map(|w| Arc::new(w) as _);
@@ -97,7 +102,7 @@ pub async fn enrich_branches(snap: &mut ccmon_core::aggregator::Snapshot) {
             .map(|(_, cwd)| async move { ccmon_worktree::branch_at(cwd).await }),
     )
     .await;
-    for ((idx, _), branch) in need.into_iter().zip(results.into_iter()) {
+    for ((idx, _), branch) in need.into_iter().zip(results) {
         if let Some(b) = branch {
             snap.sessions[idx].branch_fallback = Some(b);
         }

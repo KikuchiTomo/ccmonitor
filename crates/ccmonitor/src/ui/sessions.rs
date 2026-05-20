@@ -115,7 +115,8 @@ fn push_compact_lines<'a>(
 
     // Line 1: status icon · branch ............................... age
     //   The age right-aligns; branch expands into the remaining room.
-    let age_w = 1 /* clock icon */ + 2 /* gap */ + unicode_width::UnicodeWidthStr::width(age_text.as_str());
+    let age_w =
+        1 /* clock icon */ + 2 /* gap */ + unicode_width::UnicodeWidthStr::width(age_text.as_str());
     let head_w = 1 /* status */ + 2 /* gap */;
     let branch_marker_w = 1 + 2; // icon + 2-space gap
     let right_pad = 2; // gap before age
@@ -129,7 +130,10 @@ fn push_compact_lines<'a>(
             theme.status(s.status),
         ),
         Span::raw("  "),
-        Span::styled(bm.marker.to_string(), theme.branch_icon(bm.kind.is_linked())),
+        Span::styled(
+            bm.marker.to_string(),
+            theme.branch_icon(bm.kind.is_linked()),
+        ),
         Span::raw("  "),
         Span::styled(branch_text, bm.style(theme)),
         Span::raw("  "),
@@ -140,7 +144,11 @@ fn push_compact_lines<'a>(
 
     // Lines 2 & 3: tree-style continuation. Middle rows use a vertical bar,
     // the last row uses an L-corner to close out the session group.
-    let (mid, last) = if cfg.ascii { ("|", "`") } else { ("│", "└") };
+    let (mid, last) = if cfg.ascii {
+        ("|", "`")
+    } else {
+        ("│", "└")
+    };
     let cont_lead = 3; // "│  " or "└  "
     let cell_lead = 1 /* icon */ + 2 /* "  " */;
     let body_room = width.saturating_sub(cont_lead + cell_lead).max(6);
@@ -157,7 +165,10 @@ fn push_compact_lines<'a>(
         Span::raw("  "),
         Span::styled(icons.folder.to_string(), theme.folder_icon()),
         Span::raw("  "),
-        Span::styled(fit(&cwd_text, body_room, frame, animate), theme.fg_default()),
+        Span::styled(
+            fit(&cwd_text, body_room, frame, animate),
+            theme.fg_default(),
+        ),
     ]);
 
     let (line1, line2, line3) = if selected {
@@ -206,7 +217,12 @@ fn column_widths(inner_width: usize) -> Cols {
     let tmux = (avail * 22 / 100).clamp(10, 28);
     let branch = (avail * 26 / 100).clamp(10, 32);
     let cwd = avail.saturating_sub(tmux + branch).max(12);
-    Cols { tmux, branch, cwd, age: FIXED_AGE }
+    Cols {
+        tmux,
+        branch,
+        cwd,
+        age: FIXED_AGE,
+    }
 }
 
 fn header_line<'a>(theme: &Theme, c: Cols) -> Line<'a> {
@@ -261,13 +277,19 @@ fn format_line<'a>(
         Span::raw("  "),
         Span::styled(fit(&tmux_text, tmux_inner, frame, animate), theme.meta()),
         Span::raw("  "),
-        Span::styled(bm.marker.to_string(), theme.branch_icon(bm.kind.is_linked())),
+        Span::styled(
+            bm.marker.to_string(),
+            theme.branch_icon(bm.kind.is_linked()),
+        ),
         Span::raw("  "),
         Span::styled(fit(&bm.text, branch_inner, frame, animate), bm.style(theme)),
         Span::raw("  "),
         Span::styled(icons.folder.to_string(), theme.folder_icon()),
         Span::raw("  "),
-        Span::styled(fit(&cwd_text, cwd_inner, frame, animate), theme.fg_default()),
+        Span::styled(
+            fit(&cwd_text, cwd_inner, frame, animate),
+            theme.fg_default(),
+        ),
         Span::raw("  "),
         Span::styled(icons.clock.to_string(), theme.clock_icon()),
         Span::raw("  "),

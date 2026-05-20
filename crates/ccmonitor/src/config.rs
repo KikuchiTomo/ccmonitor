@@ -45,10 +45,7 @@ impl Config {
             _ => WorktreeSectionMode::Auto,
         };
         Ok(Self {
-            poll_interval_ms: cli
-                .poll_ms
-                .or(file.poll_interval_ms)
-                .unwrap_or(2000),
+            poll_interval_ms: cli.poll_ms.or(file.poll_interval_ms).unwrap_or(2000),
             ascii: cli.ascii || file.ascii.unwrap_or(false),
             theme,
             worktree_section: mode,

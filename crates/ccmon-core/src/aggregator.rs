@@ -191,8 +191,14 @@ mod tests {
             },
         ];
         let out = link_worktrees(wts, &mut sessions);
-        assert_eq!(sessions[0].worktree.as_ref().unwrap().branch.as_deref(), Some("feat"));
-        assert_eq!(sessions[1].worktree.as_ref().unwrap().branch.as_deref(), Some("main"));
+        assert_eq!(
+            sessions[0].worktree.as_ref().unwrap().branch.as_deref(),
+            Some("feat")
+        );
+        assert_eq!(
+            sessions[1].worktree.as_ref().unwrap().branch.as_deref(),
+            Some("main")
+        );
         assert!(out.iter().any(|w| w.linked_sessions == vec![1]));
         assert!(out.iter().any(|w| w.linked_sessions == vec![2]));
     }
@@ -201,7 +207,10 @@ mod tests {
     fn status_mapping() {
         assert_eq!(SessionStatus::from_raw("busy"), SessionStatus::Working);
         assert_eq!(SessionStatus::from_raw("IDLE"), SessionStatus::Idle);
-        assert_eq!(SessionStatus::from_raw("awaiting_input"), SessionStatus::AwaitingInput);
+        assert_eq!(
+            SessionStatus::from_raw("awaiting_input"),
+            SessionStatus::AwaitingInput
+        );
         assert_eq!(SessionStatus::from_raw("zorblax"), SessionStatus::Unknown);
     }
 }

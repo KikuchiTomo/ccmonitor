@@ -172,17 +172,16 @@ mod tests {
         let path2 = dir.join(format!("{our}.json"));
         tokio::fs::write(
             &path2,
-            format!(
-                r#"{{"pid":{our},"sessionId":"x","cwd":"/tmp","status":"busy"}}"#
-            )
-            .as_bytes(),
+            format!(r#"{{"pid":{our},"sessionId":"x","cwd":"/tmp","status":"busy"}}"#).as_bytes(),
         )
         .await
         .unwrap();
 
         let w = ClaudeWatcher::with_dir(dir);
         let sessions = w.snapshot().await.unwrap();
-        assert!(sessions.iter().any(|s| s.pid == our && s.status == SessionStatus::Working));
+        assert!(sessions
+            .iter()
+            .any(|s| s.pid == our && s.status == SessionStatus::Working));
     }
 
     #[test]

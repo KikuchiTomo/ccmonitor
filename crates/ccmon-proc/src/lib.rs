@@ -10,11 +10,7 @@ pub struct ProcTree {
 impl ProcTree {
     pub fn snapshot() -> Self {
         let mut sys = System::new();
-        sys.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::new(),
-        );
+        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::new());
         let parent_of = sys
             .processes()
             .iter()

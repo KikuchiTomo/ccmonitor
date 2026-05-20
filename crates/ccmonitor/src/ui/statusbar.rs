@@ -9,7 +9,13 @@ use super::theme::Theme;
 use crate::app::{AppState, SortKey};
 use crate::config::Config;
 
-pub fn render_summary(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Config, theme: &Theme) {
+pub fn render_summary(
+    f: &mut Frame,
+    area: Rect,
+    state: &mut AppState,
+    cfg: &Config,
+    theme: &Theme,
+) {
     let icons = icons::pick(cfg.ascii);
     let sessions = &state.snapshot.sessions;
     let total = sessions.len();
@@ -39,17 +45,29 @@ pub fn render_summary(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Con
     };
 
     let mut summary = vec![
-        Span::styled(format!(" {} ", spinner), theme.status(SessionStatus::Working)),
+        Span::styled(
+            format!(" {} ", spinner),
+            theme.status(SessionStatus::Working),
+        ),
         Span::styled(format!("{} {}", icons.sessions, total), theme.fg_default()),
         Span::styled(" sessions", theme.meta()),
         Span::raw("   "),
-        Span::styled(format!("{} {}", icons.working, working), theme.status(SessionStatus::Working)),
+        Span::styled(
+            format!("{} {}", icons.working, working),
+            theme.status(SessionStatus::Working),
+        ),
         Span::styled(" working", theme.meta()),
         Span::raw("   "),
-        Span::styled(format!("{} {}", icons.awaiting, input), theme.status(SessionStatus::AwaitingInput)),
+        Span::styled(
+            format!("{} {}", icons.awaiting, input),
+            theme.status(SessionStatus::AwaitingInput),
+        ),
         Span::styled(" input", theme.meta()),
         Span::raw("   "),
-        Span::styled(format!("{} {}", icons.idle, idle), theme.status(SessionStatus::Idle)),
+        Span::styled(
+            format!("{} {}", icons.idle, idle),
+            theme.status(SessionStatus::Idle),
+        ),
         Span::styled(" idle", theme.meta()),
         Span::raw("     "),
         Span::styled(format!("sort:{sort}"), theme.dim()),
@@ -57,15 +75,24 @@ pub fn render_summary(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Con
 
     if state.editing_filter {
         summary.push(Span::raw("   "));
-        summary.push(Span::styled(format!("filter: {}_", state.filter), theme.accent()));
+        summary.push(Span::styled(
+            format!("filter: {}_", state.filter),
+            theme.accent(),
+        ));
     } else if !state.filter.is_empty() {
         summary.push(Span::raw("   "));
-        summary.push(Span::styled(format!("filter:{}", state.filter), theme.dim()));
+        summary.push(Span::styled(
+            format!("filter:{}", state.filter),
+            theme.dim(),
+        ));
     }
 
     let mut lines = vec![Line::from(summary)];
     if !state.snapshot.errors.is_empty() {
-        let mut spans = vec![Span::styled(" ! ", theme.status(SessionStatus::AwaitingInput))];
+        let mut spans = vec![Span::styled(
+            " ! ",
+            theme.status(SessionStatus::AwaitingInput),
+        )];
         for (i, (n, m)) in state.snapshot.errors.iter().enumerate() {
             if i > 0 {
                 spans.push(Span::raw("  "));
