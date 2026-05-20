@@ -10,6 +10,10 @@ pub struct Theme {
     pub unknown: Color,
     pub accent: Color,
     pub bg_selected: Color,
+    pub icon_tmux: Color,
+    pub icon_folder: Color,
+    pub icon_clock: Color,
+    pub icon_branch: Color,
 }
 
 impl Theme {
@@ -24,6 +28,10 @@ impl Theme {
                 unknown: Color::Rgb(0x56, 0x5f, 0x89),
                 accent: Color::Rgb(0xbb, 0x9a, 0xf7),
                 bg_selected: Color::Rgb(0x29, 0x2e, 0x42),
+                icon_tmux: Color::Rgb(0x7d, 0xcf, 0xff),
+                icon_folder: Color::Rgb(0xe0, 0xaf, 0x68),
+                icon_clock: Color::Rgb(0x7d, 0xcf, 0xff),
+                icon_branch: Color::Rgb(0x9e, 0xce, 0x6a),
             },
             "catppuccin" => Self {
                 fg: Color::Rgb(0xcd, 0xd6, 0xf4),
@@ -34,6 +42,10 @@ impl Theme {
                 unknown: Color::Rgb(0x6c, 0x70, 0x86),
                 accent: Color::Rgb(0xcb, 0xa6, 0xf7),
                 bg_selected: Color::Rgb(0x31, 0x32, 0x44),
+                icon_tmux: Color::Rgb(0x89, 0xdc, 0xeb),
+                icon_folder: Color::Rgb(0xf9, 0xe2, 0xaf),
+                icon_clock: Color::Rgb(0x89, 0xdc, 0xeb),
+                icon_branch: Color::Rgb(0xa6, 0xe3, 0xa1),
             },
             _ => Self {
                 fg: Color::White,
@@ -44,6 +56,10 @@ impl Theme {
                 unknown: Color::Gray,
                 accent: Color::LightMagenta,
                 bg_selected: Color::Indexed(236),
+                icon_tmux: Color::LightCyan,
+                icon_folder: Color::LightYellow,
+                icon_clock: Color::Cyan,
+                icon_branch: Color::LightGreen,
             },
         }
     }
@@ -62,6 +78,27 @@ impl Theme {
 
     pub fn meta(&self) -> Style {
         Style::default().fg(self.fg)
+    }
+
+    pub fn tmux_icon(&self) -> Style {
+        Style::default().fg(self.icon_tmux).add_modifier(Modifier::BOLD)
+    }
+
+    pub fn folder_icon(&self) -> Style {
+        Style::default().fg(self.icon_folder).add_modifier(Modifier::BOLD)
+    }
+
+    pub fn clock_icon(&self) -> Style {
+        Style::default().fg(self.icon_clock)
+    }
+
+    pub fn branch_icon(&self, linked: bool) -> Style {
+        let s = Style::default().fg(self.icon_branch);
+        if linked {
+            s.add_modifier(Modifier::BOLD)
+        } else {
+            s
+        }
     }
 
     pub fn selected(&self) -> Style {

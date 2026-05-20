@@ -13,7 +13,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/tkikuchi/ccmonitor"
+repository = "https://github.com/KikuchiTomo/ccmonitor"
 rust-version = "1.78"
 
 [workspace.dependencies]

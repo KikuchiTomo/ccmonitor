@@ -9,7 +9,7 @@
 
 set -eu
 
-REPO="${CCMONITOR_REPO:-tkikuchi/ccmonitor}"
+REPO="${CCMONITOR_REPO:-KikuchiTomo/ccmonitor}"
 PREFIX="${HOME}/.local"
 VERSION=""
 

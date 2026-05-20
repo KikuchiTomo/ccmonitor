@@ -9,7 +9,7 @@ use super::theme::Theme;
 use crate::app::{AppState, SortKey};
 use crate::config::Config;
 
-pub fn render_summary(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: &Theme) {
+pub fn render_summary(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Config, theme: &Theme) {
     let icons = icons::pick(cfg.ascii);
     let sessions = &state.snapshot.sessions;
     let total = sessions.len();
@@ -33,7 +33,7 @@ pub fn render_summary(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config,
     };
 
     let spinner = if working > 0 {
-        icons.status_frame(SessionStatus::Working, state.frame)
+        icons.status_frame(SessionStatus::Working, state.frame, state.animate)
     } else {
         " "
     };

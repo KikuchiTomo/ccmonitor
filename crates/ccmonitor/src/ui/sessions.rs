@@ -9,7 +9,7 @@ use super::theme::Theme;
 use crate::app::AppState;
 use crate::config::Config;
 
-pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: &Theme) {
+pub fn render(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Config, theme: &Theme) {
     let icons = icons::pick(cfg.ascii);
     let title = format!(" {} sessions ", icons.sessions);
     let block = Block::default()
@@ -18,22 +18,39 @@ pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: 
     let inner = block.inner(area);
     f.render_widget(block, area);
 
-    let sessions = state.visible_sessions();
-    let mut lines: Vec<Line<'_>> = Vec::new();
     let w = inner.width as usize;
     let narrow = w < NARROW_THRESHOLD;
+    let sessions = state.visible_sessions();
+    let mut lines: Vec<Line<'_>> = Vec::new();
 
     if !narrow {
         let cols = column_widths(w);
         lines.push(header_line(theme, cols));
         for (i, s) in sessions.iter().enumerate() {
             let selected = i == state.selected;
-            lines.push(format_line(s, selected, theme, cfg, cols, state.anim_frame()));
+            lines.push(format_line(
+                s,
+                selected,
+                theme,
+                cfg,
+                cols,
+                state.frame,
+                state.animate,
+            ));
         }
     } else {
         for (i, s) in sessions.iter().enumerate() {
             let selected = i == state.selected;
-            push_compact_lines(&mut lines, s, selected, theme, cfg, w, state.anim_frame());
+            push_compact_lines(
+                &mut lines,
+                s,
+                selected,
+                theme,
+                cfg,
+                w,
+                state.frame,
+                state.animate,
+            );
             if i + 1 != sessions.len() {
                 lines.push(Line::from(Span::raw("")));
             }
@@ -48,16 +65,23 @@ pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: 
     }
 
     f.render_widget(Paragraph::new(lines), inner);
+
+    // Record geometry for mouse hit-testing on the next event. Mutations are
+    // deferred until after the borrow of `state` taken by `visible_sessions`
+    // has been released.
+    state.sessions_rect = Some(inner);
+    state.sessions_has_header = !narrow;
+    state.rows_per_session = if narrow { 4 } else { 1 };
 }
 
 const NARROW_THRESHOLD: usize = 70;
 
 /// How many text rows each session takes in the current layout. Used by the
-/// outer layout to size the sessions block.
+/// outer layout to size the sessions block. Narrow mode renders three info
+/// rows per session (status, tmux, cwd) plus a blank separator between them.
 pub fn rows_per_session(inner_width: u16) -> u16 {
     if (inner_width as usize) < NARROW_THRESHOLD {
-        // Two info lines plus one blank separator between sessions.
-        3
+        4
     } else {
         1
     }
@@ -68,6 +92,7 @@ pub fn has_header(inner_width: u16) -> bool {
     (inner_width as usize) >= NARROW_THRESHOLD
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_compact_lines<'a>(
     lines: &mut Vec<Line<'a>>,
     s: &'a ccmon_core::model::Session,
@@ -76,57 +101,78 @@ fn push_compact_lines<'a>(
     cfg: &Config,
     width: usize,
     frame: u64,
+    animate: bool,
 ) {
     let icons = icons::pick(cfg.ascii);
-    let tmux = s
+    let tmux_text = s
         .tmux
         .as_ref()
         .map(|t| format!("{}:{}", t.session, t.window_name))
         .unwrap_or_else(|| "-".into());
-    let branch = s
-        .worktree
-        .as_ref()
-        .and_then(|w| w.branch.as_deref())
-        .or(s.branch_fallback.as_deref())
-        .unwrap_or("-")
-        .to_string();
-    let cwd = compact_path(&s.cwd.to_string_lossy());
-    let age = crate::ui::short_age(s.updated_at);
+    let bm = branch_marker(s, icons);
+    let cwd_text = compact_path(&s.cwd.to_string_lossy());
+    let age_text = crate::ui::short_age(s.updated_at);
 
-    // line 1: status icon · branch · age (right-aligned)
-    let head_used = 1 + 1 + 2 + 2 + age.chars().count(); // "[ ][ic]  [branch]  [age]"
-    let branch_room = width.saturating_sub(head_used).max(6);
+    // Line 1: status icon · branch ............................... age
+    //   The age right-aligns; branch expands into the remaining room.
+    let age_w = 1 /* clock icon */ + 2 /* gap */ + unicode_width::UnicodeWidthStr::width(age_text.as_str());
+    let head_w = 1 /* status */ + 2 /* gap */;
+    let branch_marker_w = 1 + 2; // icon + 2-space gap
+    let right_pad = 2; // gap before age
+    let branch_room = width
+        .saturating_sub(head_w + branch_marker_w + right_pad + age_w)
+        .max(6);
+    let branch_text = fit(&bm.text, branch_room, frame, animate);
     let line1 = Line::from(vec![
-        Span::raw(" "),
         Span::styled(
-            icons.status_frame(s.status, frame).to_string(),
+            icons.status_frame(s.status, frame, animate).to_string(),
             theme.status(s.status),
         ),
         Span::raw("  "),
-        Span::styled(fit(&branch, branch_room, frame), theme.accent()),
+        Span::styled(bm.marker.to_string(), theme.branch_icon(bm.kind.is_linked())),
         Span::raw("  "),
-        Span::styled(age, theme.meta()),
+        Span::styled(branch_text, bm.style(theme)),
+        Span::raw("  "),
+        Span::styled(icons.clock.to_string(), theme.clock_icon()),
+        Span::raw("  "),
+        Span::styled(age_text, theme.meta()),
     ]);
 
-    // line 2: tmux · cwd
-    let lead = 4; // "    "
-    let tmux_w = (width.saturating_sub(lead) / 3).clamp(8, 22);
-    let cwd_w = width.saturating_sub(lead + tmux_w + 2).max(8);
+    // Lines 2 & 3: tree-style continuation. Middle rows use a vertical bar,
+    // the last row uses an L-corner to close out the session group.
+    let (mid, last) = if cfg.ascii { ("|", "`") } else { ("│", "└") };
+    let cont_lead = 3; // "│  " or "└  "
+    let cell_lead = 1 /* icon */ + 2 /* "  " */;
+    let body_room = width.saturating_sub(cont_lead + cell_lead).max(6);
     let line2 = Line::from(vec![
-        Span::raw("    "),
-        Span::styled(fit(&tmux, tmux_w, frame), theme.meta()),
+        Span::styled(mid, theme.dim()),
         Span::raw("  "),
-        Span::styled(fit(&cwd, cwd_w, frame), theme.fg_default()),
+        Span::styled(icons.tmux.to_string(), theme.tmux_icon()),
+        Span::raw("  "),
+        Span::styled(fit(&tmux_text, body_room, frame, animate), theme.meta()),
     ]);
 
-    let (line1, line2) = if selected {
-        (line1.style(theme.selected()), line2.style(theme.selected()))
+    let line3 = Line::from(vec![
+        Span::styled(last, theme.dim()),
+        Span::raw("  "),
+        Span::styled(icons.folder.to_string(), theme.folder_icon()),
+        Span::raw("  "),
+        Span::styled(fit(&cwd_text, body_room, frame, animate), theme.fg_default()),
+    ]);
+
+    let (line1, line2, line3) = if selected {
+        (
+            line1.style(theme.selected()),
+            line2.style(theme.selected()),
+            line3.style(theme.selected()),
+        )
     } else {
-        (line1, line2)
+        (line1, line2, line3)
     };
 
     lines.push(line1);
     lines.push(line2);
+    lines.push(line3);
 }
 
 #[derive(Clone, Copy)]
@@ -137,13 +183,13 @@ struct Cols {
     age: usize,
 }
 
-/// Distributes the inner width across the flexible columns. Fixed overhead is
-/// the status icon, the leading space, the age column, and the 4 inter-column
-/// spacers (2 cols each).
+/// Distributes the inner width across the flexible columns. The age column
+/// holds a clock icon plus the short age string (`<1m`, `12m`, `2h`, …), and
+/// the line ends with a trailing space so the right border has breathing room.
 fn column_widths(inner_width: usize) -> Cols {
-    const FIXED_AGE: usize = 5;
+    const FIXED_AGE: usize = 7; // icon + "  " + up to 4 chars of age
     const SPACERS: usize = 2 * 4;
-    const ICONS: usize = 1 /* lead */ + 1 /* status */;
+    const ICONS: usize = 1; // status icon, no leading indent (the border draws it)
     let fixed = FIXED_AGE + SPACERS + ICONS;
     let avail = inner_width.saturating_sub(fixed);
 
@@ -167,7 +213,6 @@ fn header_line<'a>(theme: &Theme, c: Cols) -> Line<'a> {
     use ratatui::style::Modifier;
     let style = theme.dim().add_modifier(Modifier::BOLD);
     Line::from(vec![
-        Span::raw(" "),
         Span::styled("S", style),
         Span::raw("  "),
         Span::styled(fixed("TMUX", c.tmux), style),
@@ -187,34 +232,46 @@ fn format_line<'a>(
     cfg: &Config,
     c: Cols,
     frame: u64,
+    animate: bool,
 ) -> Line<'a> {
     let icons = icons::pick(cfg.ascii);
-    let tmux = s
+    let tmux_text = s
         .tmux
         .as_ref()
         .map(|t| format!("{}:{}", t.session, t.window_name))
         .unwrap_or_else(|| "-".into());
-    let branch = s
-        .worktree
-        .as_ref()
-        .and_then(|w| w.branch.as_deref())
-        .or(s.branch_fallback.as_deref())
-        .unwrap_or("-")
-        .to_string();
-    let cwd = compact_path(&s.cwd.to_string_lossy());
-    let age = crate::ui::short_age(s.updated_at);
+    let bm = branch_marker(s, icons);
+    let cwd_text = compact_path(&s.cwd.to_string_lossy());
+    let age_text = crate::ui::short_age(s.updated_at);
+
+    // Each column reserves 3 columns for "icon + two spaces"; the remainder
+    // belongs to the text and shrinks/marquees within it.
+    let tmux_inner = c.tmux.saturating_sub(3);
+    let branch_inner = c.branch.saturating_sub(3);
+    let cwd_inner = c.cwd.saturating_sub(3);
+    let age_inner = c.age.saturating_sub(3);
 
     let spans = vec![
-        Span::raw(" "),
-        Span::styled(icons.status_frame(s.status, frame).to_string(), theme.status(s.status)),
+        Span::styled(
+            icons.status_frame(s.status, frame, animate).to_string(),
+            theme.status(s.status),
+        ),
         Span::raw("  "),
-        Span::styled(fit(&tmux, c.tmux, frame), theme.meta()),
+        Span::styled(icons.tmux.to_string(), theme.tmux_icon()),
         Span::raw("  "),
-        Span::styled(fit(&branch, c.branch, frame), theme.accent()),
+        Span::styled(fit(&tmux_text, tmux_inner, frame, animate), theme.meta()),
         Span::raw("  "),
-        Span::styled(fit(&cwd, c.cwd, frame), theme.fg_default()),
+        Span::styled(bm.marker.to_string(), theme.branch_icon(bm.kind.is_linked())),
         Span::raw("  "),
-        Span::styled(fixed(&age, c.age), theme.meta()),
+        Span::styled(fit(&bm.text, branch_inner, frame, animate), bm.style(theme)),
+        Span::raw("  "),
+        Span::styled(icons.folder.to_string(), theme.folder_icon()),
+        Span::raw("  "),
+        Span::styled(fit(&cwd_text, cwd_inner, frame, animate), theme.fg_default()),
+        Span::raw("  "),
+        Span::styled(icons.clock.to_string(), theme.clock_icon()),
+        Span::raw("  "),
+        Span::styled(fixed(&age_text, age_inner), theme.meta()),
     ];
 
     let mut line = Line::from(spans);
@@ -224,14 +281,16 @@ fn format_line<'a>(
     line
 }
 
-/// Pad to `n` columns, or marquee-scroll if the string is too long.
-fn fit(s: &str, n: usize, frame: u64) -> String {
+/// Pad to `n` columns. If the string is too long, marquee-scroll it (when
+/// animation is on) or truncate with an ellipsis (when off).
+fn fit(s: &str, n: usize, frame: u64, animate: bool) -> String {
     let w = unicode_width::UnicodeWidthStr::width(s);
     if w <= n {
         return fixed(s, n);
     }
-    // Advance one column every ~3 anim ticks (~360 ms). Insert a 4-char gap so
-    // the start of the string is visibly separated from its tail when it wraps.
+    if !animate {
+        return ellipsize(s, n);
+    }
     let gap = "    ";
     let padded: String = format!("{s}{gap}");
     let chars: Vec<char> = padded.chars().collect();
@@ -257,6 +316,80 @@ fn fit(s: &str, n: usize, frame: u64) -> String {
         }
     }
     out
+}
+
+fn ellipsize(s: &str, n: usize) -> String {
+    if n == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut acc = 0usize;
+    for c in s.chars() {
+        let cw = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        if acc + cw + 1 > n {
+            break;
+        }
+        out.push(c);
+        acc += cw;
+    }
+    out.push('…');
+    while unicode_width::UnicodeWidthStr::width(out.as_str()) < n {
+        out.push(' ');
+    }
+    out
+}
+
+struct BranchMarker {
+    marker: &'static str,
+    text: String,
+    kind: BranchKind,
+}
+
+enum BranchKind {
+    /// Branch came from a worktree row we know about in the local repo.
+    Linked,
+    /// Branch resolved via `git -C <cwd>` because the session is outside our
+    /// repo. Weaker signal: we know the branch but not the worktree row.
+    Loose,
+    None,
+}
+
+impl BranchKind {
+    fn is_linked(&self) -> bool {
+        matches!(self, BranchKind::Linked)
+    }
+}
+
+impl BranchMarker {
+    fn style(&self, theme: &Theme) -> ratatui::style::Style {
+        match self.kind {
+            BranchKind::Linked => theme.accent(),
+            BranchKind::Loose => theme.meta(),
+            BranchKind::None => theme.dim(),
+        }
+    }
+}
+
+fn branch_marker(s: &ccmon_core::model::Session, icons: &icons::Icons) -> BranchMarker {
+    if let Some(w) = &s.worktree {
+        BranchMarker {
+            marker: icons.branch_linked,
+            text: w.branch.clone().unwrap_or_else(|| "(detached)".into()),
+            kind: BranchKind::Linked,
+        }
+    } else if let Some(b) = &s.branch_fallback {
+        BranchMarker {
+            marker: icons.branch_loose,
+            text: b.clone(),
+            kind: BranchKind::Loose,
+        }
+    } else {
+        BranchMarker {
+            marker: icons.branch_none,
+            text: String::new(),
+            kind: BranchKind::None,
+        }
+    }
 }
 
 fn fixed(s: &str, n: usize) -> String {

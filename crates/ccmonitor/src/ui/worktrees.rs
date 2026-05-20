@@ -8,9 +8,9 @@ use super::theme::Theme;
 use crate::app::AppState;
 use crate::config::Config;
 
-pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: &Theme) {
+pub fn render(f: &mut Frame, area: Rect, state: &mut AppState, cfg: &Config, theme: &Theme) {
     let icons = icons::pick(cfg.ascii);
-    let title = format!(" {} worktrees ", icons.git);
+    let title = format!(" {} worktrees ", icons.folder);
     let block = Block::default()
         .borders(Borders::ALL)
         .title(Span::styled(title, theme.accent()));
@@ -20,13 +20,12 @@ pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: 
     use ratatui::style::Modifier;
     let header_style = theme.dim().add_modifier(Modifier::BOLD);
 
-    // " " + icon(1) + "  " + branch + "  " + path + "  " + sessions(8) = 1+1+2+B+2+P+2+8 = 16+B+P
-    let avail = (inner.width as usize).saturating_sub(16);
+    // icon(1) + "  " + branch + "  " + path + "  " + sessions(8) = 1+2+B+2+P+2+8 = 15+B+P
+    let avail = (inner.width as usize).saturating_sub(15);
     let branch_w = (avail * 30 / 100).clamp(10, 28);
     let path_w = avail.saturating_sub(branch_w).max(12);
 
     let header = Line::from(vec![
-        Span::raw(" "),
         Span::styled(" ", header_style),
         Span::raw("  "),
         Span::styled(pad("BRANCH", branch_w), header_style),
@@ -52,10 +51,9 @@ pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: 
                 format!("{count} sess")
             };
             Line::from(vec![
-                Span::raw(" "),
-                Span::styled(icons.git.to_string(), theme.accent()),
+                Span::styled(icons.folder.to_string(), theme.folder_icon()),
                 Span::raw("  "),
-                Span::styled(truncate(&branch, branch_w), theme.accent()),
+                Span::styled(truncate(&branch, branch_w), theme.branch_icon(true)),
                 Span::raw("  "),
                 Span::styled(truncate(&w.path.display().to_string(), path_w), theme.fg_default()),
                 Span::raw("  "),
@@ -65,6 +63,7 @@ pub fn render(f: &mut Frame, area: Rect, state: &AppState, cfg: &Config, theme: 
 
     let lines: Vec<Line> = std::iter::once(header).chain(rows).collect();
     f.render_widget(Paragraph::new(lines), inner);
+    state.worktrees_rect = Some(inner);
 }
 
 fn pad(s: &str, n: usize) -> String {

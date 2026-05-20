@@ -10,7 +10,10 @@ use std::time::Duration;
 use anyhow::Result;
 use ccmon_core::aggregator::{Aggregator, Snapshot};
 use ccmon_core::model::SessionStatus;
-use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    DisableMouseCapture, EnableMouseCapture, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    MouseButton, MouseEvent, MouseEventKind,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -31,7 +34,7 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
 
     enable_raw_mode()?;
     let mut out = io::stdout();
-    execute!(out, EnterAlternateScreen)?;
+    execute!(out, EnterAlternateScreen, EnableMouseCapture)?;
     let backend = CrosstermBackend::new(out);
     let mut term = Terminal::new(backend)?;
 
@@ -39,7 +42,7 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
     let theme = theme::Theme::for_name(&cfg.theme);
 
     loop {
-        term.draw(|f| draw(f, &state, &cfg, &theme))?;
+        term.draw(|f| draw(f, &mut state, &cfg, &theme))?;
         let Some(ev) = rx.recv().await else { break };
         match ev {
             Event::Tick => {
@@ -53,6 +56,7 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
                 }
             }
             Event::Term(crossterm::event::Event::Key(k)) => handle_key(&mut state, k, &agg, &cfg).await,
+            Event::Term(crossterm::event::Event::Mouse(m)) => handle_mouse(&mut state, m),
             Event::Term(crossterm::event::Event::Resize(_, _)) => {}
             _ => {}
         }
@@ -62,7 +66,7 @@ pub async fn run(agg: Aggregator, cfg: Config) -> Result<()> {
     }
 
     disable_raw_mode().ok();
-    execute!(term.backend_mut(), LeaveAlternateScreen).ok();
+    execute!(term.backend_mut(), LeaveAlternateScreen, DisableMouseCapture).ok();
     term.show_cursor().ok();
     Ok(())
 }
@@ -114,6 +118,19 @@ async fn handle_key(state: &mut AppState, k: KeyEvent, agg: &Aggregator, _cfg: &
     }
 }
 
+fn handle_mouse(state: &mut AppState, m: MouseEvent) {
+    match m.kind {
+        MouseEventKind::Down(MouseButton::Left) => {
+            if let Some(idx) = state.session_index_at(m.row) {
+                state.selected = idx;
+            }
+        }
+        MouseEventKind::ScrollUp => move_sel(state, -1),
+        MouseEventKind::ScrollDown => move_sel(state, 1),
+        _ => {}
+    }
+}
+
 fn move_sel(state: &mut AppState, d: i32) {
     let len = state.visible_sessions_len();
     if len == 0 {
@@ -124,7 +141,7 @@ fn move_sel(state: &mut AppState, d: i32) {
     state.selected = new as usize;
 }
 
-fn draw(f: &mut ratatui::Frame, state: &AppState, cfg: &Config, theme: &theme::Theme) {
+fn draw(f: &mut ratatui::Frame, state: &mut AppState, cfg: &Config, theme: &theme::Theme) {
     let show_wt = match cfg.worktree_section {
         WorktreeSectionMode::Always => true,
         WorktreeSectionMode::Never => false,
@@ -148,9 +165,12 @@ fn draw(f: &mut ratatui::Frame, state: &AppState, cfg: &Config, theme: &theme::T
     let sess_h = body_rows + header_h + 2; // borders
     let wt_h = state.snapshot.worktrees.len().max(1) as u16 + 3;
 
+    // A 1-line gap separates the summary from the first section so the eye
+    // gets a beat of whitespace before the dense table.
     let constraints: Vec<Constraint> = if show_wt {
         vec![
             Constraint::Length(summary_h),
+            Constraint::Length(1),
             Constraint::Length(sess_h),
             Constraint::Length(wt_h),
             Constraint::Min(0),
@@ -159,6 +179,7 @@ fn draw(f: &mut ratatui::Frame, state: &AppState, cfg: &Config, theme: &theme::T
     } else {
         vec![
             Constraint::Length(summary_h),
+            Constraint::Length(1),
             Constraint::Length(sess_h),
             Constraint::Min(0),
             Constraint::Length(1),
@@ -169,14 +190,19 @@ fn draw(f: &mut ratatui::Frame, state: &AppState, cfg: &Config, theme: &theme::T
         .constraints(constraints)
         .split(f.area());
 
-    statusbar::render_summary(f, chunks[0], state, cfg, theme);
-    sessions::render(f, chunks[1], state, cfg, theme);
-    if show_wt {
-        worktrees::render(f, chunks[2], state, cfg, theme);
-        statusbar::render_hints(f, chunks[4], state, theme);
+    let (sess_area, wt_area, hints_area) = if show_wt {
+        (chunks[2], Some(chunks[3]), chunks[5])
     } else {
-        statusbar::render_hints(f, chunks[3], state, theme);
+        (chunks[2], None, chunks[4])
+    };
+    sessions::render(f, sess_area, state, cfg, theme);
+    if let Some(a) = wt_area {
+        worktrees::render(f, a, state, cfg, theme);
+    } else {
+        state.worktrees_rect = None;
     }
+    statusbar::render_summary(f, chunks[0], state, cfg, theme);
+    statusbar::render_hints(f, hints_area, state, theme);
 
     if state.show_help {
         render_help(f, theme);
